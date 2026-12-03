@@ -37,22 +37,22 @@ Implementation notes
   error message, so one bad member does not lose the rest of the tables.
 """
 
-import argparse
 import multiprocessing
 import os
 import sys
 import time
+from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 from sklearn.metrics import calinski_harabasz_score, davies_bouldin_score, silhouette_samples
+from obkit import cli
 from threadpoolctl import threadpool_limits
 
-sys.path.insert(0, str(Path(__file__).parent / "../src"))  # vendored `common`, fanin
+sys.path.insert(0, str(Path(__file__).parent / "../src"))  # fanin
 import fanin  # noqa: E402
-from common import cli  # noqa: E402
 
 DATASET_METRICS = ["meanSW", "meanClassSW", "minClassSW", "pnSW",
                    "davies_bouldin", "calinski_harabasz"]
@@ -62,13 +62,6 @@ DATASET_TAIL = {"n_cells": pl.Int64, "n_labels": pl.Int64, "n_dropped": pl.Int64
                 "metric": pl.Utf8, "value": pl.Float64, "error": pl.Utf8}
 CLASS_TAIL = {"label": pl.Utf8, "label_n_cells": pl.Int64,
               "metric": pl.Utf8, "value": pl.Float64, "error": pl.Utf8}
-
-
-def parse_args():
-    p = argparse.ArgumentParser(description="EMBED_M gather: embedding metrics (scikit-learn)")
-    cli.add_base_args(p)              # --output_dir, --name, --output id=PATH
-    cli.add_stage_args(p, "EMBED_M")  # --from-files, --rawdata_clusters_truth
-    return p.parse_args()
 
 
 def workers():
@@ -179,8 +172,17 @@ def run(members, truth, n_workers=1):
 
 
 def main():
-    args = parse_args()
+    args = (
+        cli.schema("src/common/schema/EMBED_M.json")
+        .outputs("embedding_metrics_tsv", "embedding_class_metrics_tsv")
+        .parse()
+    )
     print(f"Full command: {' '.join(sys.argv)}")
+    for k, v in vars(args).items():         # inputs, params and the gather record
+        if k != "outputs":
+            print(f"  {k}: {v}")
+    for oid, path in args.outputs.items():
+        print(f"  output {oid}: {path}")
     members = fanin.manifest_members(args.from_files, "embedding_tsv")
     if not members:
         raise SystemExit(f"no embedding_tsv member in {args.from_files}")
@@ -189,10 +191,8 @@ def main():
     print(f"{len(members)} embeddings, {len(truth)} labelled cells, {n} worker(s)")
 
     dataset, per_class = run(members, truth, n)
-    for oid, suffix, df in [("embedding_metrics_tsv", "_embedding_metrics.tsv", dataset),
-                            ("embedding_class_metrics_tsv", "_embedding_class_metrics.tsv", per_class)]:
-        out = cli.output_path(args, oid, suffix)
-        out.parent.mkdir(parents=True, exist_ok=True)
+    for oid, df in [("embedding_metrics_tsv", dataset), ("embedding_class_metrics_tsv", per_class)]:
+        out = args.outputs[oid]
         df.write_csv(out, separator="\t")
         print(f"wrote {df.height} rows: {out}")
 

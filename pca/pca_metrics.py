@@ -3,7 +3,8 @@
 
 ob gathers every producer of embedding_tsv / loadings_tsv under one FEAT node
 and hands them over in one file (`--from-files`, lineage.json v2, ob api 0.8.0),
-with that node's own matrix as `--normalized_selected_h5` (total variance). Each PCA member is
+with that node's own matrix as `--normalized_selected_h5` (total variance; command
+line parsed with obkit, `obkit.cli`). Each PCA member is
 compared with the reference member (--reference_module, default pc_exact) under
 the same FEAT node. Everything about a member (its files, its stage, module and
 params, the FEAT node it hangs off) comes from the record, never from its path;
@@ -39,16 +40,17 @@ subspace rows mean anything for them.
 
 import argparse
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 import h5py
 import numpy as np
 import polars as pl
 import scipy.sparse as sp
+from obkit import cli
 
-sys.path.insert(0, str(Path(__file__).parent / "../src"))  # vendored `common`, fanin
+sys.path.insert(0, str(Path(__file__).parent / "../src"))  # fanin
 import fanin  # noqa: E402
-from common import cli  # noqa: E402
 
 COLUMNS = {"dataset": pl.Utf8, "filt": pl.Utf8, "norm": pl.Utf8, "feat": pl.Utf8, "pca": pl.Utf8,
            "pca_params": pl.Utf8, "is_reference": pl.Boolean, "metric": pl.Utf8,
@@ -114,7 +116,7 @@ def read_tenx(h5):
 def total_variance(x):
     """Sum of per-gene variances (ddof=1): the trace of the covariance PCA
     decomposes, without densifying. `x` is genes x cells CSR, or a TENx path."""
-    if isinstance(x, str):
+    if isinstance(x, (str, Path)):
         x = read_tenx(x)
     n = x.shape[1]
     s1 = np.asarray(x.sum(axis=1)).ravel()
@@ -184,18 +186,17 @@ def frame(rows):
     return fanin.frame(rows, ["is_reference", "metric", "index", "value"], COLUMNS)
 
 
-def parse_args():
-    p = argparse.ArgumentParser(description="PCA_M gather: PCA arms vs an exact reference")
-    cli.add_base_args(p)  # --output_dir, --name, --output id=PATH
-    p.add_argument("--from-files", dest="from_files", required=True,
-                   help="ob gather record (lineage.json v2): every member's embedding_tsv/loadings_tsv")
-    p.add_argument("--normalized_selected_h5", default=None,
-                   help="the FEAT node's matrix (variance explained; optional)")
-    p.add_argument("--reference_module", default="pc_exact",
-                   help="PCA module id taken as the exact reference")
-    p.add_argument("--ks", default="5,10,20,30,50",
-                   help="leading-subspace sizes for the principal-angle metrics")
-    return p.parse_args()
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    args = (
+        cli.inputs("normalized_selected_h5")
+        .params(
+            reference_module=cli.param(str, default="pc_exact"),
+            ks=cli.param(str, default="5,10,20,30,50"),
+        )
+        .outputs("pca_metrics_tsv")
+        .parse(argv)
+    )
+    return args
 
 
 def main():
@@ -203,8 +204,7 @@ def main():
     ks = [int(k) for k in args.ks.split(",")]
     members = fanin.manifest_members(args.from_files, "embedding_tsv", "loadings_tsv")
     df = run(members, args.reference_module, ks, matrix=args.normalized_selected_h5)
-    out = cli.output_path(args, "pca_metrics_tsv", "_pca_metrics.tsv")
-    out.parent.mkdir(parents=True, exist_ok=True)
+    out = args.outputs["pca_metrics_tsv"]
     df.write_csv(out, separator="\t")
     print(f"wrote {df.height} rows for {df['pca'].n_unique() if df.height else 0} PCA modules: {out}")
 

@@ -114,13 +114,14 @@ def test_parallel_equals_serial(record):
 def test_cli_writes_both_tables(record, tmp_path):
     manifest, truth = record
     out = tmp_path / "out"
+    out.mkdir()   # ob creates the output directories before it runs a job
     run_ = subprocess.run(
         [sys.executable, str(ROOT / "embedding" / "embedding.py"),
          "--output_dir", str(tmp_path / "od"), "--name", "em_metrics_py",
          "--from-files", str(manifest), "--rawdata_clusters_truth", str(truth),
          "--output", f"embedding_metrics_tsv={out / 'em.tsv'}",
          "--output", f"embedding_class_metrics_tsv={out / 'em_class.tsv'}"],
-        cwd=tmp_path, capture_output=True, text=True,
+        cwd=ROOT, capture_output=True, text=True,  # ob runs entrypoints from the module root
         env=os.environ | {"OMP_NUM_THREADS": "2"})
     assert run_.returncode == 0, run_.stdout + run_.stderr
     assert "2 worker(s)" in run_.stdout
