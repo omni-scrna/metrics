@@ -5,7 +5,7 @@ ob gathers every producer of embedding_tsv / loadings_tsv under one FEAT node
 and hands them over in one file (`--from-files`, lineage.json v2, ob api 0.8.0),
 with that node's own matrix as `--normalized_selected_h5` (total variance; command
 line parsed with obkit, `obkit.cli`). Each PCA member is
-compared with the reference member (--reference_module, default pc_exact) under
+compared with the reference member (--reference_module, e.g. pc_exact) under
 the same FEAT node. Everything about a member (its files, its stage, module and
 params, the FEAT node it hangs off) comes from the record, never from its path;
 members whose own stage is not PCA are skipped.
@@ -190,8 +190,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     args = (
         cli.inputs("normalized_selected_h5")
         .params(
-            reference_module=cli.param(str, default="pc_exact"),
-            ks=cli.param(str, default="5,10,20,30,50"),
+            reference_module=str,
+            ks=str,  # comma-separated, e.g. "5,10,20,30,50"
         )
         .outputs("pca_metrics_tsv")
         .parse(argv)
