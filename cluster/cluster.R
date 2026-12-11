@@ -10,8 +10,8 @@ suppressPackageStartupMessages({
   library(poem)
   library(jsonlite)
   library(data.table)
+  library(obkit)
 })
-
 
 # Add or remove metrics here; must be valid for level = "dataset".
 METRICS <- c(
@@ -23,25 +23,11 @@ METRICS <- c(
   "EC"
 )
 
-# arg parsing
-# ob runs entrypoints from the output tree, not the module dir: resolve paths from this file
-here <- dirname(normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))))
-source(file.path(here, "../src/common/cli.R"))
-p <- arg_parser("CLUST_M: partition metrics for one clustering")
-p <- add_base_args(p)                    # --output_dir, --name
-p <- add_argument(p, "--clusters_tsv", help = "predicted clusters (cell_id, cluster)")
-p <- add_argument(p, "--rawdata_clusters_truth", help = "truth labels (cell_id, truths)")
-args <- parse_args_outputs(p)
-
-# logging
-cat(sprintf("Full command: %s\n", paste(commandArgs(trailingOnly = FALSE), collapse = " ")))
-cat(sprintf("LOG: command line args\n----------------------------------\n"))
-for (i in 1:length(args)) {
-  cat(sprintf("  %s: %s\n", names(args)[i], args[[i]]))
-}
-cat(sprintf("----------------------------------\n"))
-
-
+args <- cli_schema("src/common/schema/CLUST_M.json") |>
+  cli_outputs("cluster_metrics") |>
+  cli_parse()
+print_cmdline()
+print_args(args)
 
 pred <- fread(args$clusters_tsv, header = TRUE)
 truth <- fread(args$rawdata_clusters_truth, header = TRUE)
@@ -69,6 +55,5 @@ result <- c(
   list(n_cells = n_cells, n_labels = n_labels, n_dropped = n_dropped),
   scores
 )
-out <- output_path(args, "cluster_metrics", "_cluster_metrics.json")
-dir.create(dirname(out), showWarnings = FALSE, recursive = TRUE)
+out <- args$outputs[["cluster_metrics"]]
 writeLines(toJSON(result, auto_unbox = TRUE, pretty = TRUE), out)
