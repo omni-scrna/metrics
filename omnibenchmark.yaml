@@ -12,7 +12,7 @@ entrypoints:
   geometry-py: geometry/geometry.py
   pca-gather: pca/pca_metrics.py # PCA_M gather: arms vs the exact reference, paired by lineage
   pca-results: pca/pca_results.py # PCA_RESULTS gather: every PCA_M table row-bound into one
-  pca-report: report/render.sh # REPORT_PCA gather: Quarto HTML over the PCA_RESULTS table
+  pca-report: report/render.R # REPORT_PCA gather: Quarto HTML over the PCA_RESULTS table
 
 templates:
   repo: https://github.com/omni-scrna/boilerplate
