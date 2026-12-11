@@ -25,6 +25,7 @@ dependencies:
 - r-mlmetrics *
 - networkx >=3.6.1,<4
 - obkit >=0.2.0,<0.3
+- r-obkit >=0.2.0,<0.3
 - pip
 - pip:
   - scib-metrics

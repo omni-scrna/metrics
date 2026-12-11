@@ -14,20 +14,17 @@ suppressPackageStartupMessages({
   library(igraph)
   library(jsonlite)
   library(data.table)
+  library(obkit)
 })
 
 # Add or remove metrics here; must be valid for level = "dataset".
 METRICS <- c("SI", "ISI", "NP", "AMSP", "PWC", "NCE", "adhesion", "cohesion")
 
-# ob runs entrypoints from the output tree, not the module dir: resolve paths from this file
-here <- dirname(normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))))
-source(file.path(here, "../src/common/cli.R"))
-SCHEMA_DIR <- file.path(here, "../src/common/schema")
-p <- arg_parser("GRAPH_M: graph metrics for one kNN graph")
-p <- add_base_args(p)  # --output_dir, --name
-p <- add_argument(p, "--neighbors_h5", help = "kNN graph (CSR distances, HDF5)")
-p <- add_argument(p, "--rawdata_clusters_truth", help = "truth labels (cell_id, truths)")
-args <- parse_args_outputs(p)
+args <- cli_schema("src/common/schema/GRAPH_M.json") |>
+  cli_outputs("graph_metrics_json") |>
+  cli_parse()
+print_cmdline()
+print_args(args)
 
 read_csr_h5 <- function(path) {
   cell_ids <- as.character(h5read(path, "cell_ids"))
@@ -57,7 +54,6 @@ if (n_labels >= 2) {
 }
 
 result <- c(list(n_cells = sum(mask), n_labels = n_labels, n_dropped = sum(!mask)), scores)
-out <- output_path(args, "graph_metrics_json", "_graph_metrics.json")
-dir.create(dirname(out), showWarnings = FALSE, recursive = TRUE)
+out <- args$outputs[["graph_metrics_json"]]
 writeLines(toJSON(result, auto_unbox = TRUE, pretty = TRUE, na = "null", digits = NA), out)
 cat(sprintf("wrote %s\n", out))
