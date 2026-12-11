@@ -10,7 +10,7 @@
       "benchmark": "split-stages",
       "repo": "https://github.com/omni-scrna/split-stages-plan",
       "ref": "api-0.8.0",
-      "commit": "323c6ea9ccd82c30bb4f3d950b65921bb08598ea",
+      "commit": "0d490a000d999f4029bc7f2050b819d9c06d25bd",
       "files": [
         "ANNO_M",
         "CLUST_M",
@@ -18,10 +18,9 @@
         "GEOM_M",
         "GRAPH_M",
         "INTG8_M",
-        "NORM_M",
-        "_base"
+        "NORM_M"
       ]
     }
   ],
-  "fetched_at": "2026-11-25T01:04:15Z"
+  "fetched_at": "2026-12-11T17:24:32Z"
 }
