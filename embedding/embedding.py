@@ -93,6 +93,7 @@ def score(x, labels):
                 {c: (int(n), {m: float("nan") for m in CLASS_METRICS})
                  for c, n in zip(classes, counts)})
     sw = silhouette_samples(x, labels)
+    # silhouette summaries by hand, following poem's definitions; the rest is sklearn
     per_class = {c: (int(n), {"SW": float(sw[labels == c].mean()),
                               "pnSW": float((sw[labels == c] < 0).mean())})
                  for c, n in zip(classes, counts)}
