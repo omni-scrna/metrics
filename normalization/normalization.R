@@ -9,24 +9,14 @@
 suppressPackageStartupMessages({
   library(jsonlite)
   library(data.table)
+  library(obkit)
 })
 
-# arg parsing
-source("src/common/cli.R")
-p <- arg_parser("NORM-M module")
-p <- add_base_args(p)                    # --output_dir, --name
-p <- add_stage_args(p, "NORM-M")         # --embedding_tsv, --size_factor_tsv
-args <- parse_args(p)
-
-# logging
-cat(sprintf("Full command: %s\n", paste(commandArgs(trailingOnly = FALSE), collapse = " ")))
-cat(sprintf("LOG: command line args\n----------------------------------\n"))
-for (i in 1:length(args)) {
-  cat(sprintf("  %s: %s\n", names(args)[i], args[[i]]))
-}
-cat(sprintf("----------------------------------\n"))
-
-dir.create(args$output_dir, showWarnings = FALSE, recursive = TRUE)
+args <- cli_schema("src/common/schema/NORM_M.json") |>
+  cli_outputs("normalization_metrics") |>
+  cli_parse()
+print_cmdline()
+print_args(args)
 
 pca <- fread(args$embedding_tsv, header = TRUE)
 size_factors <- fread(args$size_factor_tsv, header = TRUE)
@@ -51,5 +41,5 @@ result <- list(
   n_cells = nrow(pca_matrix)
 )
 
-out <- file.path(args$output_dir, sprintf("%s_normalization_metrics.json", args$name))
+out <- args$outputs[["normalization_metrics"]]
 writeLines(toJSON(result, auto_unbox = TRUE, pretty = TRUE), out)
