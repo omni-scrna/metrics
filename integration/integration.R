@@ -26,38 +26,24 @@ suppressPackageStartupMessages({
   library(yaml)
   library(SingleCellExperiment)
   library(CellMixS)
+  library(obkit)
 })
 
 CMS_METRICS <- c("cms", "entropy", "isi")
 
-# arg parsing
-source("src/common/cli.R")
-p <- arg_parser("INTG8-M module")
-p <- add_base_args(p)                    # --output_dir, --name
-p <- add_stage_args(p, "INTG8-M")        # the stage I/O contract
-# your own method params — argparser directly (its add_argument requires `help`):
-p <- add_argument(p, "--k", type = "integer", default = 20L,
-  help = "Neighborhood size (knn) for CellMixS cms/entropy/isi")
-p <- add_argument(p, "--n_dim", type = "integer", default = 10L,
-  help = "Requested number of corrected-embedding dims to use as the CellMixS subspace (clamped to the embedding's actual width)")
-p <- add_argument(p, "--cell_min", type = "integer", default = 10L,
-  help = "Minimum cells per batch for cms's Anderson-Darling test (CellMixS docs: must be > 4)")
-p <- add_argument(p, "--ldf_k", type = "integer", default = 75L,
-  help = "Neighborhood size (knn) for CellMixS ldfDiff")
-p <- add_argument(p, "--ldf_n_dim", type = "integer", default = 20L,
-  help = "Requested pre/post dims for ldfDiff's LDF subspace (clamped to embedding widths)")
-args <- parse_args(p)                    # argparser's own parser
-
-# logging
-cat(sprintf("Full command: %s\n", paste(commandArgs(trailingOnly = FALSE), collapse = " ")))
-cat(sprintf("LOG: command line args\n----------------------------------\n"))
-for (i in 1:length(args)) {
-  cat(sprintf("  %s: %s\n", names(args)[i], args[[i]]))
-}
-cat(sprintf("----------------------------------\n"))
-
-
-dir.create(args$output_dir, showWarnings = FALSE, recursive = TRUE)
+# Params have no defaults: the plan passes every one.
+#   k          neighborhood size (knn) for CellMixS cms/entropy/isi
+#   n_dim      corrected-embedding dims used as the CellMixS subspace (clamped to the embedding's width)
+#   cell_min   minimum cells per batch for cms's Anderson-Darling test (CellMixS docs: must be > 4)
+#   ldf_k      neighborhood size (knn) for CellMixS ldfDiff
+#   ldf_n_dim  pre/post dims for ldfDiff's LDF subspace (clamped to the embeddings' widths)
+args <- cli_schema("src/common/schema/INTG8_M.json") |>
+  cli_params(k = "integer", n_dim = "integer", cell_min = "integer",
+             ldf_k = "integer", ldf_n_dim = "integer") |>
+  cli_outputs("integration_metrics") |>
+  cli_parse()
+print_cmdline()
+print_args(args)
 
 corrected <- fread(args$corrected_tsv, header = TRUE)
 truth <- fread(args$rawdata_clusters_truth, header = TRUE)
@@ -163,5 +149,5 @@ result <- c(
   scores,
   list(ldf_diff_mean = ldf_diff_mean)
 )
-out <- file.path(args$output_dir, sprintf("%s_integration_metrics.json", args$name))
+out <- args$outputs[["integration_metrics"]]
 writeLines(toJSON(result, auto_unbox = TRUE, pretty = TRUE, na = "null"), out)

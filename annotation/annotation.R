@@ -12,6 +12,7 @@ suppressPackageStartupMessages({
   library(jsonlite)
   library(data.table)
   library(MLmetrics)
+  library(obkit)
 })
 
 METRICS <- c("ACC", "BACC", "F1", "KAPPA")
@@ -40,24 +41,11 @@ classification_metrics <- function(pred, truth) {
   list(ACC = acc, BACC = bacc, F1 = macro_f1, KAPPA = kappa)
 }
 
-# arg parsing
-source("src/common/cli.R")
-p <- arg_parser("ANNO-M module")
-p <- add_base_args(p)                    # --output_dir, --name
-p <- add_stage_args(p, "ANNO-M")     # the stage I/O contract
-# your own method params — argparser directly (its add_argument requires `help`):
-args <- parse_args(p)                    # argparser's own parser
-
-# logging
-cat(sprintf("Full command: %s\n", paste(commandArgs(trailingOnly = FALSE), collapse = " ")))
-cat(sprintf("LOG: command line args\n----------------------------------\n"))
-for (i in 1:length(args)) {
-  cat(sprintf("  %s: %s\n", names(args)[i], args[[i]]))
-}
-cat(sprintf("----------------------------------\n"))
-
-
-dir.create(args$output_dir, showWarnings = FALSE, recursive = TRUE)
+args <- cli_schema("src/common/schema/ANNO_M.json") |>
+  cli_outputs("annotation_metrics") |>
+  cli_parse()
+print_cmdline()
+print_args(args)
 
 pred <- fread(args$annotations_tsv, header = TRUE)
 truth <- fread(args$rawdata_clusters_truth, header = TRUE)
@@ -83,5 +71,5 @@ result <- c(
   list(n_cells = n_cells, n_labels = n_labels, n_dropped = n_dropped),
   scores
 )
-out <- file.path(args$output_dir, sprintf("%s_annotation_metrics.json", args$name))
+out <- args$outputs[["annotation_metrics"]]
 writeLines(toJSON(result, auto_unbox = TRUE, pretty = TRUE, na = "null"), out)

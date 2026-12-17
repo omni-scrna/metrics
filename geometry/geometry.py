@@ -6,7 +6,6 @@ This module compares pairwise distances across the gene-space
 representation, embedding space, and graph-geodesic space.
 """
 
-import argparse
 import json
 import sys
 from pathlib import Path
@@ -17,9 +16,9 @@ import networkx as nx
 from scipy.sparse import csr_matrix, issparse
 from scipy.sparse.csgraph import connected_components
 from scipy.stats import pearsonr, spearmanr
+from obkit import cli
 
 sys.path.insert(0, str(Path(__file__).parent / "../src"))
-from common import cli  # noqa: E402
 from readers import read_gene_representation, read_neighbor_graph  # noqa: E402
 
 
@@ -31,14 +30,6 @@ TARGETS_PER_SOURCE = 50
 def log(message: str) -> None:
     """Write a diagnostic message to stderr."""
     print(f"[geometry.py] {message}", file=sys.stderr, flush=True)
-
-
-def parse_args():
-    """Parse OmniBenchmark base arguments and GEOM-M stage inputs."""
-    parser = argparse.ArgumentParser(description="GEOM-M module")
-    cli.add_base_args(parser)
-    cli.add_stage_args(parser, "GEOM-M")
-    return parser.parse_args()
 
 
 def align_representations(
@@ -502,7 +493,11 @@ def calculate_geometry_metrics(
 
 
 def main() -> None:
-    args = parse_args()
+    args = (
+        cli.schema("src/common/schema/GEOM_M.json")
+        .outputs("geometry_metrics", "geometry_pair_summary")
+        .parse()
+    )
 
     log(f"normalized_selected_h5={args.normalized_selected_h5}")
     log(f"embedding_tsv={args.embedding_tsv}")
@@ -623,20 +618,8 @@ def main() -> None:
         embedding_distances=embedding_distances,
         geodesic_distances=geodesic_distances,
     )
-    output_dir = Path(args.output_dir)
-    output_dir.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
-
-    output_path = (
-        output_dir
-        / f"{args.name}_geometry_metrics.json"
-    )
-    pairs_output_path = (
-        output_dir
-        / f"{args.name}_geometry_pair_summary.tsv"
-    )
+    output_path = args.outputs["geometry_metrics"]
+    pairs_output_path = args.outputs["geometry_pair_summary"]
     sampled_pairs_table.write_csv(
         pairs_output_path,
         separator="\t",

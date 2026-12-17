@@ -10,8 +10,8 @@ suppressPackageStartupMessages({
   library(poem)
   library(jsonlite)
   library(data.table)
+  library(obkit)
 })
-
 
 # Add or remove metrics here; must be valid for level = "dataset".
 METRICS <- c(
@@ -23,24 +23,11 @@ METRICS <- c(
   "EC"
 )
 
-# arg parsing
-source("src/common/cli.R")
-p <- arg_parser("CLUST-M module")
-p <- add_base_args(p)                    # --output_dir, --name
-p <- add_stage_args(p, "CLUST-M")     # the stage I/O contract
-# your own method params — argparser directly (its add_argument requires `help`):
-args <- parse_args(p)                    # argparser's own parser
-
-# logging
-cat(sprintf("Full command: %s\n", paste(commandArgs(trailingOnly = FALSE), collapse = " ")))
-cat(sprintf("LOG: command line args\n----------------------------------\n"))
-for (i in 1:length(args)) {
-  cat(sprintf("  %s: %s\n", names(args)[i], args[[i]]))
-}
-cat(sprintf("----------------------------------\n"))
-
-
-dir.create(args$output_dir, showWarnings = FALSE, recursive = TRUE)
+args <- cli_schema("src/common/schema/CLUST_M.json") |>
+  cli_outputs("cluster_metrics") |>
+  cli_parse()
+print_cmdline()
+print_args(args)
 
 pred <- fread(args$clusters_tsv, header = TRUE)
 truth <- fread(args$rawdata_clusters_truth, header = TRUE)
@@ -68,5 +55,5 @@ result <- c(
   list(n_cells = n_cells, n_labels = n_labels, n_dropped = n_dropped),
   scores
 )
-out <- file.path(args$output_dir, sprintf("%s_cluster_metrics.json", args$name))
+out <- args$outputs[["cluster_metrics"]]
 writeLines(toJSON(result, auto_unbox = TRUE, pretty = TRUE), out)
