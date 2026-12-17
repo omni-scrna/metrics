@@ -12,6 +12,7 @@ dependencies:
 - polars *
 - h5py *
 - pyyaml *
+- obkit >=0.2.0,<0.3
 - pip
 - pip:
   - scib-metrics

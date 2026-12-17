@@ -16,15 +16,12 @@
 
 import argparse
 import sys
-from pathlib import Path
 import polars as pl
 import json
 
 import h5py
 import yaml
-
-sys.path.insert(0, str(Path(__file__).parent / "../src"))  # vendored `common` (src/common) + module-local writers
-from common import cli  # noqa: E402
+from obkit import cli
 
 import scib_metrics
 from scib_metrics.nearest_neighbors import pynndescent
@@ -38,28 +35,30 @@ def log(msg: str) -> None:
     print(f"[integration.py] {msg}", file=sys.stderr, flush=True)
 
 
-def parse_args():
-    # We own the parser; src/common/cli injects the shared contract (base args + the
-    # `INTG8-M` stage I/O from common/schema). This module's method params are
-    # hand-rolled below, so the whole CLI stays visible here.
-    p = argparse.ArgumentParser(description="INTG8-M module (scib-metrics-backed)")
-    cli.add_base_args(p)              # --output_dir, --name
-    cli.add_stage_args(p, "INTG8_M")  # --corrected_tsv, --rawdata_clusters_truth, --rawdata_h5ad, --properties_info, --embedding_tsv, --clusters_corrected_tsv
-    p.add_argument("--n_neighbors", type=int, default=90,
-                   help="Neighborhood size (knn) for the graph clisi_knn is computed over")
-    p.add_argument("--random_state", type=int, default=0,
-                   help="Random state for the pynndescent approximate KNN search")
-    return p.parse_args()
+def parse_args() -> argparse.Namespace:
+    # Inputs from the INTG8_M stage schema (--corrected_tsv, --rawdata_clusters_truth,
+    # --rawdata_h5ad, --properties_info, --embedding_tsv, --clusters_corrected_tsv).
+    # Params have no defaults: the plan passes both.
+    #   n_neighbors   neighborhood size (knn) for the graph clisi_knn is computed over
+    #   random_state  random state for the pynndescent approximate KNN search
+    return (
+        cli.schema("src/common/schema/INTG8_M.json")
+        .params(n_neighbors=int, random_state=int)
+        .outputs("integration_metrics")
+        .parse()
+    )
 
 
 def main() -> None:
     args = parse_args()
 
     # logging
-    print(f"Output directory: {args.output_dir}")
-    print(f"Module name: {args.name}")
-    print(f"corrected_tsv: {args.corrected_tsv}")
-    print(f"rawdata_clusters_truth: {args.rawdata_clusters_truth}")
+    print(f"Full command: {' '.join(sys.argv)}")
+    for k, v in vars(args).items():
+        if k != "outputs":
+            print(f"  {k}: {v}")
+    for oid, path in args.outputs.items():
+        print(f"  output {oid}: {path}")
 
     # diagnostics (stderr) -- one line per stage, so a crash's last line says where and
     # why instead of just stopping silently. Full invocation first, for reproducibility.
@@ -151,8 +150,7 @@ def main() -> None:
             pcr = float("nan")
         log(f"pcr={pcr} (n_batches={n_batches})")
 
-        out_path = cli.output_path(args, "integration_metrics", "_integration_metrics.json")
-        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path = args.outputs["integration_metrics"]
         with open(out_path, "w") as fh:
             json.dump(
                 {
