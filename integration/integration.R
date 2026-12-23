@@ -32,14 +32,14 @@ suppressPackageStartupMessages({
 CMS_METRICS <- c("cms", "entropy", "isi")
 
 # Params have no defaults: the plan passes every one.
-#   k          neighborhood size (knn) for CellMixS cms/entropy/isi
-#   n_dim      corrected-embedding dims used as the CellMixS subspace (clamped to the embedding's width)
-#   cell_min   minimum cells per batch for cms's Anderson-Darling test (CellMixS docs: must be > 4)
-#   ldf_k      neighborhood size (knn) for CellMixS ldfDiff
-#   ldf_n_dim  pre/post dims for ldfDiff's LDF subspace (clamped to the embeddings' widths)
+#   n_neighbors      neighborhood size (CellMixS k) for cms/entropy/isi
+#   n_dim            corrected-embedding dims used as the CellMixS subspace (clamped to the embedding's width)
+#   cell_min         minimum cells per batch for cms's Anderson-Darling test (CellMixS docs: must be > 4)
+#   ldf_n_neighbors  neighborhood size (CellMixS k) for ldfDiff
+#   ldf_n_dim        pre/post dims for ldfDiff's LDF subspace (clamped to the embeddings' widths)
 args <- cli_schema("src/common/schema/INTG8_M.json") |>
-  cli_params(k = "integer", n_dim = "integer", cell_min = "integer",
-             ldf_k = "integer", ldf_n_dim = "integer") |>
+  cli_params(n_neighbors = "integer", n_dim = "integer", cell_min = "integer",
+             ldf_n_neighbors = "integer", ldf_n_dim = "integer") |>
   cli_outputs("integration_metrics") |>
   cli_parse()
 print_cmdline()
@@ -98,7 +98,7 @@ if (have_batch && n_batches >= 2 && sum(mask_metric) > 0) {
 
   sce <- evalIntegration(
     metrics = CMS_METRICS, sce = sce, group = "batch",
-    dim_red = "PCA", n_dim = n_dim_eff, k = args$k, cell_min = args$cell_min
+    dim_red = "PCA", n_dim = n_dim_eff, k = args$n_neighbors, cell_min = args$cell_min
   )
 
   cd <- colData(sce)
@@ -119,7 +119,7 @@ if (sum(mask_pre) > 0 && length(unique(batch_dt$batch[idx_batch[mask_pre]])) >= 
   batch_factor_pre <- factor(batch_dt$batch[idx_batch[mask_pre]])
 
   min_batch_n   <- min(table(batch_factor_pre))
-  k_ldf_eff     <- max(1L, min(args$ldf_k, min_batch_n - 1L))
+  k_ldf_eff     <- max(1L, min(args$ldf_n_neighbors, min_batch_n - 1L))
   n_dim_ldf_eff <- min(args$ldf_n_dim, ncol(emb_pre), ncol(emb_post))
 
   sce_pre_list <- lapply(levels(batch_factor_pre), function(b) {

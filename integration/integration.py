@@ -40,10 +40,10 @@ def parse_args() -> argparse.Namespace:
     # --rawdata_h5ad, --properties_info, --embedding_tsv, --clusters_corrected_tsv).
     # Params have no defaults: the plan passes both.
     #   n_neighbors   neighborhood size (knn) for the graph clisi_knn is computed over
-    #   random_state  random state for the pynndescent approximate KNN search
+    #   random_seed   random state for the pynndescent approximate KNN search
     return (
         cli.schema("src/common/schema/INTG8_M.json")
-        .params(n_neighbors=int, random_state=int)
+        .params(n_neighbors=int, random_seed=int)
         .outputs("integration_metrics")
         .parse()
     )
@@ -65,7 +65,7 @@ def main() -> None:
     log(f"args: corrected_tsv={args.corrected_tsv} rawdata_clusters_truth={args.rawdata_clusters_truth} "
         f"rawdata_h5ad={args.rawdata_h5ad} properties_info={args.properties_info} "
         f"embedding_tsv={args.embedding_tsv} clusters_corrected_tsv={args.clusters_corrected_tsv} "
-        f"n_neighbors={args.n_neighbors} random_state={args.random_state}")
+        f"n_neighbors={args.n_neighbors} random_seed={args.random_seed}")
 
     try:
         corrected_df = pl.read_csv(args.corrected_tsv, separator="\t")
@@ -88,7 +88,7 @@ def main() -> None:
 
             n_neighbors = min(args.n_neighbors, n_cells - 1)
             neighbors = pynndescent(
-                embedding, n_neighbors=n_neighbors, random_state=args.random_state
+                embedding, n_neighbors=n_neighbors, random_state=args.random_seed
             )
             clisi = float(scib_metrics.clisi_knn(neighbors, aligned_labels))
         else:
